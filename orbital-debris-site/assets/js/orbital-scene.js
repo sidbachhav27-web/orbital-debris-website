@@ -27,36 +27,51 @@ export function createOrbitalScene(canvas) {
     new THREE.SphereGeometry(earthRadius, 72, 72),
     new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 24, specular: 0x345d79 })
   );
-  const textureCanvas = document.createElement('canvas');
-  textureCanvas.width = 1024;
-  textureCanvas.height = 512;
-  const context = textureCanvas.getContext('2d');
-  const ocean = context.createLinearGradient(0, 0, 0, textureCanvas.height);
-  ocean.addColorStop(0, '#173c59');
-  ocean.addColorStop(0.5, '#28658a');
-  ocean.addColorStop(1, '#102c47');
-  context.fillStyle = ocean;
-  context.fillRect(0, 0, textureCanvas.width, textureCanvas.height);
-  context.fillStyle = '#85967f';
-  context.globalAlpha = 0.86;
-  const continents = [
-    [[110, 100], [170, 58], [250, 78], [280, 135], [235, 178], [195, 235], [140, 204], [105, 150]],
-    [[270, 250], [330, 280], [348, 360], [315, 450], [275, 390], [260, 315]],
-    [[450, 100], [510, 68], [565, 88], [610, 130], [590, 178], [540, 165], [510, 220], [470, 185]],
-    [[570, 235], [630, 218], [675, 260], [660, 330], [615, 390], [580, 330]],
-    [[700, 95], [780, 65], [870, 110], [850, 165], [780, 180], [730, 145]],
-    [[820, 280], [890, 260], [940, 305], [915, 365], [850, 350]]
-  ];
-  continents.forEach((polygon) => {
-    context.beginPath();
-    polygon.forEach(([x, y], index) => index ? context.lineTo(x, y) : context.moveTo(x, y));
-    context.closePath();
-    context.fill();
-  });
-  context.globalAlpha = 1;
-  const texture = new THREE.CanvasTexture(textureCanvas);
+ const textureLoader = new THREE.TextureLoader();
+  textureLoader.setCrossOrigin('anonymous');
+
+  // Realistic Earth surface texture
+  const texture = textureLoader.load(
+    'https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg'
+  );
   texture.colorSpace = THREE.SRGBColorSpace;
+
+  // Surface detail
+  const normalTexture = textureLoader.load(
+    'https://cdn.apewebapps.com/threejs/168/examples/textures/planets/earth_normal_2048.jpg'
+  );
+
+  // Ocean reflections
+  const specularTexture = textureLoader.load(
+    'https://cdn.apewebapps.com/threejs/168/examples/textures/planets/earth_specular_2048.jpg'
+  );
+
   earth.material.map = texture;
+  earth.material.normalMap = normalTexture;
+  earth.material.normalScale.set(0.45, 0.45);
+  earth.material.specularMap = specularTexture;
+  earth.material.specular.set(0x444444);
+  earth.material.shininess = 18;
+  earth.material.needsUpdate = true;
+
+  root.add(earth);
+
+  // Separate rotating cloud layer
+  const cloudsTexture = textureLoader.load(
+    'https://cdn.apewebapps.com/threejs/168/examples/textures/planets/earth_clouds_2048.png'
+  );
+
+  const clouds = new THREE.Mesh(
+    new THREE.SphereGeometry(earthRadius * 1.012, 96, 96),
+    new THREE.MeshPhongMaterial({
+      map: cloudsTexture,
+      transparent: true,
+      opacity: 0.28,
+      depthWrite: false
+    })
+  );
+
+  root.add(clouds);
   root.add(earth);
   root.add(new THREE.Mesh(
     new THREE.SphereGeometry(earthRadius * 1.045, 64, 64),
@@ -174,6 +189,7 @@ export function createOrbitalScene(canvas) {
   function render() {
     root.rotation.x = rotationX;
     root.rotation.y = rotationY;
+    clouds.rotation.y += 0.00008;
     renderer.render(scene, camera);
   }
 
@@ -190,9 +206,12 @@ export function createOrbitalScene(canvas) {
     onSelect(callback) { onSelect = callback; },
     render,
     dispose() {
-      resizeObserver.disconnect();
-      renderer.dispose();
       texture.dispose();
+normalTexture.dispose();
+specularTexture.dispose();
+cloudsTexture.dispose();
+clouds.geometry.dispose();
+clouds.material.dispose();
       starGeometry.dispose();
     }
   };
